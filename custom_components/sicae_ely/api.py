@@ -89,6 +89,9 @@ class SicaeEly:
         })
         r = self.s.post(r.url, data=f, timeout=180)
         if "Login.aspx" in r.url:
+            if "Impossible de se connecter au portail" in r.text:
+                # portal throttles repeated logins for ~10 min: not a credentials problem
+                raise ConnectionError("Portail SICAE-ELY saturé, réessayer dans 10 minutes")
             raise AuthError("Identifiants refusés")
         self._site = None
 
