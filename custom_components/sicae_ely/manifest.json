@@ -1,0 +1,13 @@
+{
+  "domain": "sicae_ely",
+  "name": "SICAE-ELY",
+  "codeowners": ["@Louis73cr"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/Louis73cr/SICAE-ELY-integration",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Louis73cr/SICAE-ELY-integration/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

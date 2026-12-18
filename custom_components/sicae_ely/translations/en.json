@@ -1,0 +1,7 @@
+{
+  "config": {
+    "step": {"user": {"title": "Espace client SICAE-ELY", "data": {"username": "Identifiant", "password": "Mot de passe"}}},
+    "error": {"invalid_auth": "Identifiants refusés", "cannot_connect": "Portail injoignable"},
+    "abort": {"already_configured": "Compte déjà configuré"}
+  }
+}
