@@ -19,7 +19,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import AuthError, SicaeEly
+from .api import AuthError, SicaeEly, merge_days
 
 DOMAIN = "sicae_ely"
 _LOGGER = logging.getLogger(__name__)
@@ -62,8 +62,8 @@ def _local(d: date | datetime) -> datetime:
 
 class SicaeCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, client: SicaeEly, sites: list[dict]):
-        # Portal data is J-1: 6 h is plenty, and the account is free for the browser in between.
-        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(hours=6))
+        # 30 min: catches the J-1 data soon after it lands; logout frees the account for the browser in between.
+        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(minutes=30))
         self.client, self.sites = client, sites
 
     async def _last(self, sid: str):
@@ -90,19 +90,19 @@ class SicaeCoordinator(DataUpdateCoordinator):
                 raise UpdateFailed(f"{prm}: {err}") from err
             data[prm] = d
 
-            # --- consumption: hourly where the load curve exists, daily (at 00:00) before
+            # --- consumption: whole days, daily total spread over the load curve
             points = {}
-            for day, kwh in d["daily"].items():
-                if d["curve_start"] is None or day < d["curve_start"]:
-                    points[dt_util.as_utc(_local(day))] = kwh
-            # ponytail: autumn DST hour 02:00 appears twice in the portal, one is lost (~1 kWh/yr)
-            for t, kwh in d["hourly"].items():
-                k = dt_util.as_utc(_local(t))  # spring DST: nonexistent 02:00 lands on 03:00 → add up
-                points[k] = points.get(k, 0) + kwh
+            last_day = dt_util.as_local(last_c).date() if last_c else None
+            for day, hours in merge_days(d["daily"], d["hourly"], d["curve_start"]).items():
+                if last_day and day <= last_day:
+                    continue
+                for t, kwh in hours:
+                    # spring DST: nonexistent 02:00 lands on 03:00 → add up
+                    # ponytail: autumn 02:00 appears once in the portal, the hour is merged (total still right)
+                    k = dt_util.as_utc(_local(t))
+                    points[k] = points.get(k, 0) + kwh
             stats = []
             for start in sorted(points):
-                if last_c and start <= last_c:
-                    continue
                 sum_c += points[start]
                 stats.append({"start": start, "state": points[start], "sum": sum_c})
             if stats:

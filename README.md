@@ -45,7 +45,7 @@ Au premier démarrage, **tout l'historique** du portail est importé dans les st
 
 Ajoute `sicae_ely:<prm>_consommation` dans **Paramètres → Tableaux de bord → Énergie → Consommation du réseau** pour voir tout l'historique.
 
-L'import initial prend quelques minutes par contrat (en tâche de fond), puis l'intégration ne récupère que les nouveaux jours, toutes les **6 heures**. Les données du portail sont publiées à **J-1**.
+L'import initial prend quelques minutes par contrat (en tâche de fond), puis l'intégration ne récupère que les nouveaux jours, toutes les **30 minutes**. Les données du portail sont publiées à **J-1**.
 
 > ℹ️ Pour avoir l'historique **heure par heure**, la courbe de charge doit être activée sur ton compteur : espace client → *Informations Linky* → *Activer l'enregistrement de la courbe de charge*. Sans elle, la consommation reste journalière.
 

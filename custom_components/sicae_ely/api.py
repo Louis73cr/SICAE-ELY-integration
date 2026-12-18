@@ -74,6 +74,14 @@ def _series(page: str) -> list[list[list]]:
     return out
 
 
+def _data(page: str) -> list[list]:
+    """First jqplot series of a data page; an empty one means the page is broken."""
+    series = _series(page)
+    if not series:
+        raise ConnectionError("Page SICAE-ELY sans données (session perdue ?)")
+    return series[0]
+
+
 def _d(s: str) -> date:
     return datetime.strptime(s[:10], "%d/%m/%Y").date()
 
@@ -127,12 +135,12 @@ class SicaeEly:
                 self.logout()
 
     def _get(self, path: str) -> requests.Response:
-        r = self.s.get(BASE + path, timeout=60)
+        r = self.s.get(BASE + path, timeout=180)
         if "Login.aspx" in r.url:  # session expired
             self.login()
             if self._site:
                 self.select_site(self._site)
-            r = self.s.get(BASE + path, timeout=60)
+            r = self.s.get(BASE + path, timeout=180)
         r.raise_for_status()
         return r
 
@@ -142,6 +150,9 @@ class SicaeEly:
         f["__EVENTTARGET"], f["__EVENTARGUMENT"] = target, ""
         r2 = self.s.post(r.url, data=f, timeout=180)
         r2.raise_for_status()
+        if "Login.aspx" in r2.url:
+            # session dropped mid-run (expired, or opened elsewhere): never return partial data
+            raise ConnectionError("Session SICAE-ELY perdue pendant la récupération")
         return r2.text
 
     # --- sites (one per contract / PRM) ----------------------------------
@@ -218,26 +229,24 @@ class SicaeEly:
         """Daily consumption kWh, all history (monthly pages) or from `since`."""
         out = {}
         for page in self._monthly_pages("ConsoJour", since):
-            for s in _series(page)[:1]:
-                for p in s:
-                    out[_d(p[2])] = float(p[1])
+            for p in _data(page):
+                out[_d(p[2])] = float(p[1])
         return out
 
     def max_power(self, since: date | None = None) -> dict[date, tuple[float, datetime]]:
         """Daily max apparent power kVA with its timestamp."""
         out = {}
         for page in self._monthly_pages("MesureMax", since):
-            for s in _series(page)[:1]:
-                for p in s:
-                    t = datetime.strptime(p[2], "%d/%m/%Y %H:%M:%S")
-                    out[t.date()] = (float(p[1]), t)
+            for p in _data(page):
+                t = datetime.strptime(p[2], "%d/%m/%Y %H:%M:%S")
+                out[t.date()] = (float(p[1]), t)
         return out
 
     def monthly(self) -> dict[date, float]:
         page = self._get("Site_Energie.aspx?Affichage=ConsoMois").text
         mois = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
         out = {}
-        for p in (_series(page) or [[]])[0]:
+        for p in _data(page):
             name, year = p[2].rsplit(" ", 1)
             out[date(int(year), mois.index(name) + 1, 1)] = float(p[1])
         return out
@@ -251,11 +260,33 @@ class SicaeEly:
             P + "ctl01$ddlPas": "H",
         }, P + "ctl01$ddlPas")
         out = {}
-        for s in _series(page)[:1]:
-            for p in s:
-                if p[1] != "null":
-                    out[datetime.strptime(p[0], "%Y-%m-%d %H:%M")] = float(p[1])
+        for p in _data(page):
+            if p[1] != "null":
+                out[datetime.strptime(p[0], "%Y-%m-%d %H:%M")] = float(p[1])
         return out
+
+
+def merge_days(daily: dict[date, float], hourly: dict[datetime, float],
+               curve_start: date | None) -> dict[date, list[tuple[datetime, float]]]:
+    """Per complete day, the (local naive hour, kWh) points to import.
+
+    The daily total (from the meter index) is the truth. The load curve only
+    spreads it over the hours: it has gaps (whole days at 0) and small drifts, so
+    each day's hours are rescaled to the daily total; a day with no usable curve
+    is imported as one point at 00:00. Days without a daily total yet are skipped.
+    """
+    by_day: dict[date, list] = {}
+    for t, v in hourly.items():
+        by_day.setdefault(t.date(), []).append((t, v))
+    out = {}
+    for day, total in daily.items():
+        hours = sorted(by_day.get(day, []))
+        s = sum(v for _, v in hours)
+        if curve_start is None or day < curve_start or s < 0.5 * total or s <= 0:
+            out[day] = [(datetime(day.year, day.month, day.day), total)]
+        else:
+            out[day] = [(t, v * total / s) for t, v in hours]
+    return out
 
 
 if __name__ == "__main__":  # offline self-check of the jqplot parser
@@ -263,4 +294,11 @@ if __name__ == "__main__":  # offline self-check of the jqplot parser
             "[['1', 12.0, 'Puissance souscrite', '12']]], { title: 't' });")
     s = _series(page)
     assert s[0][1] == ["2", "40.456", "02/12/2026", "a"] and s[1][0][1] == "12.0", s
+    d1, d2 = date(2026, 11, 14), date(2026, 11, 23)
+    h = {datetime(2026, 11, 14, k): 0.0 for k in range(24)}          # curve gap
+    h.update({datetime(2026, 11, 23, k): 1.0 for k in range(24)})    # 24 vs 36 daily
+    m = merge_days({d1: 39.0, d2: 36.0}, h, date(2023, 12, 5))
+    assert m[d1] == [(datetime(2026, 11, 14), 39.0)], m[d1]
+    assert len(m[d2]) == 24 and abs(sum(v for _, v in m[d2]) - 36.0) < 1e-9
+    assert merge_days({}, h, None) == {}  # no daily total yet: wait
     print("ok")
