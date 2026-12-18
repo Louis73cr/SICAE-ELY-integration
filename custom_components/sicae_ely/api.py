@@ -118,9 +118,9 @@ class SicaeEly:
             m = re.search(r"Site\.aspx\?RefSite=(\w+)", row)
             if not m:
                 continue
+            # columns: référence (PRM), nom, énergie, code postal, adresse, statut
             cells = [_text(c).strip() for c in re.findall(r"(?s)<td[^>]*>(.*?)</td>", row)]
-            cells = [c for c in cells if c]
-            out.append({"ref": m.group(1), "prm": cells[0], "name": " ".join(cells[1:-1]) or cells[0]})
+            out.append({"ref": m.group(1), "prm": cells[0], "name": cells[4] or cells[1]})
         return out
 
     def select_site(self, ref: str):

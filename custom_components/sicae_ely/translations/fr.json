@@ -1,7 +1,27 @@
 {
   "config": {
-    "step": {"user": {"title": "Espace client SICAE-ELY", "data": {"username": "Identifiant", "password": "Mot de passe"}}},
-    "error": {"invalid_auth": "Identifiants refusés", "cannot_connect": "Portail injoignable"},
-    "abort": {"already_configured": "Compte déjà configuré"}
+    "step": {
+      "user": {
+        "title": "Espace client SICAE-ELY",
+        "data": {
+          "username": "Identifiant",
+          "password": "Mot de passe"
+        }
+      },
+      "site": {
+        "title": "Contrat",
+        "description": "Choisis le contrat à suivre. Pour en suivre un autre, ajoute l'intégration une nouvelle fois.",
+        "data": {
+          "prm": "Contrat (PRM)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Identifiants refusés",
+      "cannot_connect": "Portail injoignable"
+    },
+    "abort": {
+      "already_configured": "Tous les contrats de ce compte sont déjà configurés"
+    }
   }
 }

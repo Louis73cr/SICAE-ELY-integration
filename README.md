@@ -22,7 +22,7 @@
 
 ## ✨ Fonctionnalités
 
-Une fois configurée, l'intégration crée **un appareil par contrat** (PRM). Plusieurs contrats sur le même compte sont tous récupérés.
+Chaque contrat (PRM) est une entrée de l'intégration, avec son propre appareil. Plusieurs contrats sur le même compte : ajoute l'intégration une fois par contrat.
 
 | Entité | Type | Détail |
 | --- | --- | --- |
@@ -73,6 +73,8 @@ Copie le dossier `custom_components/sicae_ely/` dans le dossier `config/custom_c
 [![Ajouter l'intégration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sicae_ely)
 
 *Paramètres → Appareils et services → **Ajouter une intégration** → « SICAE-ELY »*, puis saisis **l'identifiant et le mot de passe** de ton espace client.
+
+Choisis ensuite le **contrat** (PRM) à suivre. Pour suivre un **deuxième contrat**, ajoute l'intégration une nouvelle fois avec les mêmes identifiants : seuls les contrats pas encore configurés sont proposés.
 
 > ℹ️ Le portail bloque temporairement les connexions trop rapprochées (« Impossible de se connecter au portail »). L'intégration garde sa session ouverte ; si la configuration échoue avec ce message, attends une dizaine de minutes.
 

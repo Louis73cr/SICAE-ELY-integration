@@ -35,6 +35,9 @@ async def async_setup_entry(hass, entry):
     except Exception as err:
         raise ConfigEntryNotReady(err) from err
 
+    sites = [s for s in sites if s["prm"] == entry.data.get("prm")]
+    if not sites:
+        raise ConfigEntryNotReady(f"Contrat {entry.data.get('prm')} introuvable sur le compte")
     coord = SicaeCoordinator(hass, entry, client, sites)
     entry.runtime_data = coord
     await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
