@@ -18,7 +18,7 @@
     },
     "error": {
       "invalid_auth": "Identifiants refusés",
-      "cannot_connect": "Portail injoignable"
+      "cannot_connect": "Connexion impossible. Le portail n'accepte qu'une session à la fois : déconnecte-toi du site SICAE-ELY dans ton navigateur puis réessaie."
     },
     "abort": {
       "already_configured": "Tous les contrats de ce compte sont déjà configurés"

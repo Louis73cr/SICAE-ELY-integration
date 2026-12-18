@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import html
 import re
+import threading
+from contextlib import contextmanager
 from datetime import date, datetime
 from html.parser import HTMLParser
 
@@ -15,6 +17,11 @@ import requests
 BASE = "https://espaceclient.sicae-ely.fr/sc/"
 P = "ctl00$PHZonePrincipale$"
 NAV = P + "ctl01$NavigationPeriode$"
+
+
+# The portal allows ONE open session per account: a second login is refused
+# ("Impossible de se connecter au portail") until the first one logs out or expires.
+_LOCKS: dict[str, threading.Lock] = {}
 
 
 class AuthError(Exception):
@@ -75,7 +82,13 @@ class SicaeEly:
     def __init__(self, username: str, password: str):
         self.username, self.password = username, password
         self.s = requests.Session()
-        self.s.headers["User-Agent"] = "Mozilla/5.0"
+        # Look like the browser the portal expects (it may refuse bare clients).
+        self.s.headers.update({
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "fr-FR,fr;q=0.9",
+        })
         self._site = None
 
     # --- transport -------------------------------------------------------
@@ -86,14 +99,32 @@ class SicaeEly:
             P + "TextBoxIdentifiant": self.username,
             P + "TextBoxMotDePasse": self.password,
             P + "ButtonConnexion": "Connexion",
+            P + "HiddenResolution": "1920x1080",  # filled by the page's JS from screen size
         })
-        r = self.s.post(r.url, data=f, timeout=180)
+        r = self.s.post(r.url, data=f, timeout=180, headers={"Referer": r.url, "Origin": BASE[:-4]})
         if "Login.aspx" in r.url:
             if "Impossible de se connecter au portail" in r.text:
-                # portal throttles repeated logins for ~10 min: not a credentials problem
-                raise ConnectionError("Portail SICAE-ELY saturé, réessayer dans 10 minutes")
+                # another session is open on this account: not a credentials problem
+                raise ConnectionError("Une autre session est ouverte sur ce compte (navigateur ?) : déconnecte-la ou attends son expiration")
             raise AuthError("Identifiants refusés")
         self._site = None
+
+    def logout(self):
+        try:
+            self.s.get(BASE + "Login.aspx", timeout=30)  # the menu's "Déconnexion" link
+        except requests.RequestException:
+            pass
+        self._site = None
+
+    @contextmanager
+    def session(self):
+        """Login, use, always log out, one session per account at a time."""
+        with _LOCKS.setdefault(self.username, threading.Lock()):
+            self.login()
+            try:
+                yield self
+            finally:
+                self.logout()
 
     def _get(self, path: str) -> requests.Response:
         r = self.s.get(BASE + path, timeout=60)

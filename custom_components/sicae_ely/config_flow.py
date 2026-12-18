@@ -3,7 +3,7 @@ from homeassistant.config_entries import ConfigFlow
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 
 from .api import AuthError, SicaeEly
-from . import DOMAIN
+from . import DOMAIN, _list_sites
 
 CONF_PRM = "prm"
 
@@ -18,8 +18,7 @@ class SicaeElyFlow(ConfigFlow, domain=DOMAIN):
         if user_input:
             client = SicaeEly(user_input[CONF_USERNAME], user_input[CONF_PASSWORD])
             try:
-                await self.hass.async_add_executor_job(client.login)
-                sites = await self.hass.async_add_executor_job(client.sites)
+                sites = await self.hass.async_add_executor_job(_list_sites, client)
             except AuthError:
                 errors["base"] = "invalid_auth"
             except Exception:  # noqa: BLE001

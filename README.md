@@ -76,7 +76,7 @@ Copie le dossier `custom_components/sicae_ely/` dans le dossier `config/custom_c
 
 Choisis ensuite le **contrat** (PRM) à suivre. Pour suivre un **deuxième contrat**, ajoute l'intégration une nouvelle fois avec les mêmes identifiants : seuls les contrats pas encore configurés sont proposés.
 
-> ℹ️ Le portail bloque temporairement les connexions trop rapprochées (« Impossible de se connecter au portail »). L'intégration garde sa session ouverte ; si la configuration échoue avec ce message, attends une dizaine de minutes.
+> ℹ️ Le portail n'accepte **qu'une session ouverte à la fois** par compte. L'intégration se connecte, récupère les données puis **se déconnecte** à chaque mise à jour : le site reste utilisable dans ton navigateur entre deux mises à jour. Si la configuration échoue avec « Connexion impossible », déconnecte-toi du site SICAE-ELY dans ton navigateur puis réessaie.
 
 ---
 

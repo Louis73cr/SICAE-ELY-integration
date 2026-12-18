@@ -28,8 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass, entry):
     client = SicaeEly(entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
     try:
-        await hass.async_add_executor_job(client.login)
-        sites = await hass.async_add_executor_job(client.sites)
+        sites = await hass.async_add_executor_job(_list_sites, client)
     except AuthError as err:
         raise ConfigEntryAuthFailed(err) from err
     except Exception as err:
@@ -50,6 +49,11 @@ async def async_unload_entry(hass, entry):
     return await hass.config_entries.async_unload_platforms(entry, [Platform.SENSOR])
 
 
+def _list_sites(client: SicaeEly) -> list[dict]:
+    with client.session():
+        return client.sites()
+
+
 def _local(d: date | datetime) -> datetime:
     if not isinstance(d, datetime):
         d = datetime(d.year, d.month, d.day)
@@ -58,7 +62,7 @@ def _local(d: date | datetime) -> datetime:
 
 class SicaeCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, client: SicaeEly, sites: list[dict]):
-        # Portal data is J-1; 6 h is plenty and stays far from its login throttling.
+        # Portal data is J-1: 6 h is plenty, and the account is free for the browser in between.
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(hours=6))
         self.client, self.sites = client, sites
 
@@ -123,7 +127,10 @@ class SicaeCoordinator(DataUpdateCoordinator):
 
     def _fetch(self, ref: str, last_c: datetime | None, last_p: datetime | None) -> dict:
         """Blocking: everything for one contract, history only past what is imported."""
-        c = self.client
+        with self.client.session() as c:
+            return self._fetch_logged_in(c, ref, last_c, last_p)
+
+    def _fetch_logged_in(self, c: SicaeEly, ref, last_c, last_p) -> dict:
         c.select_site(ref)
         today = dt_util.now().date()
         since_c = dt_util.as_local(last_c).date() if last_c else None
